@@ -3,7 +3,7 @@ import { z } from 'zod'
 import jwt from 'jsonwebtoken'
 import { ApiError } from '../middleware/errorHandler.js'
 import { classifyQuery } from '../rag/classify.js'
-import { callAnthropic, verifyAnthropicKey } from '../rag/anthropic.js'
+import { callGemini, verifyGeminiKey } from '../rag/gemini.js'
 import { query } from '../db/pool.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 
@@ -29,23 +29,24 @@ chatRouter.use(optionalAuth)
 
 /**
  * GET /api/chat/status
- * Returns server-side Anthropic configuration status.
+ * Returns server-side Gemini configuration status.
  */
 chatRouter.get('/status', (req, res) => {
   res.json({
-    hasServerKey: Boolean(process.env.ANTHROPIC_API_KEY),
-    defaultModel: process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022',
+    provider: 'gemini',
+    hasServerKey: Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY),
+    defaultModel: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
   })
 })
 
 /**
  * POST /api/chat/verify-key
- * Tests an Anthropic API Key for validity.
+ * Tests a Gemini API Key for validity.
  */
 chatRouter.post('/verify-key', asyncHandler(async (req, res) => {
   const { apiKey } = req.body
   if (!apiKey) throw new ApiError(400, 'API key is required')
-  const result = await verifyAnthropicKey(apiKey)
+  const result = await verifyGeminiKey(apiKey)
   res.json(result)
 }))
 
@@ -57,7 +58,7 @@ const messageSchema = z.object({
   history: z
     .array(
       z.object({
-        role: z.enum(['user', 'assistant']),
+        role: z.enum(['user', 'assistant', 'model']),
         content: z.string(),
       })
     )
@@ -66,7 +67,7 @@ const messageSchema = z.object({
 
 /**
  * POST /api/chat
- * General Conversational Chatbot powered by Anthropic Claude with Civic Knowledge Grounding.
+ * General Conversational Chatbot powered by Google Gemini API with Civic Knowledge Grounding.
  */
 chatRouter.post('/', asyncHandler(async (req, res) => {
   const parsed = messageSchema.safeParse(req.body)
@@ -74,7 +75,7 @@ chatRouter.post('/', asyncHandler(async (req, res) => {
   const { text, lang, apiKey, model, history } = parsed.data
 
   const clientApiKey = apiKey || req.headers['x-api-key']
-  const effectiveApiKey = clientApiKey || process.env.ANTHROPIC_API_KEY
+  const effectiveApiKey = clientApiKey || process.env.GEMINI_API_KEY || process.env.LLM_API_KEY
 
   // Check if query matches any known civic services
   const matches = classifyQuery(text)
@@ -101,7 +102,7 @@ ${topMatch.steps.map((s, i) => `  ${i + 1}. ${(s.title[lang] || s.title.en)}: ${
     : ''
 
   // System prompt enabling versatile chatbot capabilities + civic expertise
-  const systemPrompt = `You are CivicFlow AI, an intelligent, empathetic, and versatile AI chatbot powered by Anthropic Claude.
+  const systemPrompt = `You are CivicFlow AI, an intelligent, empathetic, and versatile AI chatbot powered by Google Gemini.
 
 YOUR CAPABILITIES & PERSONALITY:
 1. General Conversational Intelligence:
@@ -125,22 +126,20 @@ ${serviceContext ? `Relevant Reference Knowledge for this query:\n${serviceConte
   let provider = 'knowledge-base'
   let usedModel = 'rule-based'
 
-  // If Anthropic API key is available, call Claude API
+  // If Gemini API key is available, call Gemini API
   if (effectiveApiKey) {
     try {
       const messagesPayload = []
       if (Array.isArray(history) && history.length > 0) {
-        // Include up to 6 recent conversation turns
         for (const item of history.slice(-6)) {
           if (item.content) {
             messagesPayload.push({ role: item.role, content: item.content })
           }
         }
       }
-      // Add current message
       messagesPayload.push({ role: 'user', content: text })
 
-      const result = await callAnthropic({
+      const result = await callGemini({
         apiKey: effectiveApiKey,
         model,
         messages: messagesPayload,
@@ -149,16 +148,16 @@ ${serviceContext ? `Relevant Reference Knowledge for this query:\n${serviceConte
 
       if (result?.text) {
         reply = result.text
-        provider = 'anthropic'
+        provider = 'gemini'
         usedModel = result.model
       }
     } catch (err) {
-      console.warn('[Chat] Anthropic call notice:', err.message)
+      console.warn('[Chat] Gemini API notice:', err.message)
       // Seamlessly fall through to knowledge base without failing
     }
   }
 
-  // Fallback if Claude was not invoked or unavailable
+  // Fallback if Gemini was not invoked or unavailable
   if (!reply) {
     if (topMatch) {
       reply =
