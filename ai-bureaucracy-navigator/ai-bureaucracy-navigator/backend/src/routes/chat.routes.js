@@ -66,7 +66,7 @@ const messageSchema = z.object({
 
 /**
  * POST /api/chat
- * Generates an AI Assistant response powered by Anthropic Claude (or knowledge-base fallback).
+ * General Conversational Chatbot powered by Anthropic Claude with Civic Knowledge Grounding.
  */
 chatRouter.post('/', asyncHandler(async (req, res) => {
   const parsed = messageSchema.safeParse(req.body)
@@ -76,13 +76,15 @@ chatRouter.post('/', asyncHandler(async (req, res) => {
   const clientApiKey = apiKey || req.headers['x-api-key']
   const effectiveApiKey = clientApiKey || process.env.ANTHROPIC_API_KEY
 
-  const [topMatch] = classifyQuery(text)
+  // Check if query matches any known civic services
+  const matches = classifyQuery(text)
+  const topMatch = matches.length > 0 ? matches[0] : null
 
   // Language display name
   const langNames = { en: 'English', ta: 'Tamil (தமிழ்)', hi: 'Hindi (हिन्दी)' }
   const langName = langNames[lang] || 'English'
 
-  // Context from verified CivicFlow knowledge base
+  // Context from verified CivicFlow knowledge base if relevant
   const serviceContext = topMatch
     ? `VERIFIED GOVERNMENT SERVICE KNOWLEDGE:
 - Service Name: ${topMatch.name[lang] || topMatch.name.en}
@@ -98,17 +100,26 @@ ${topMatch.steps.map((s, i) => `  ${i + 1}. ${(s.title[lang] || s.title.en)}: ${
 - Common Pitfalls to Avoid: ${topMatch.commonMistakes.map((m) => m[lang] || m.en).join('; ')}`
     : ''
 
-  // System prompt enforcing legal framing and accurate grounding
-  const systemPrompt = `You are CivicFlow AI, an intelligent, empathetic civic tech navigator assisting Indian citizens with government procedures, public services, schemes, documentation, and administrative guidance in ${langName}.
+  // System prompt enabling versatile chatbot capabilities + civic expertise
+  const systemPrompt = `You are CivicFlow AI, an intelligent, empathetic, and versatile AI chatbot powered by Anthropic Claude.
 
-CORE PRINCIPLES:
-1. Always maintain the mandatory legal framing: "AI Guidance, not Official Government Action — citizens always apply and pay on official government portals."
-2. Provide concise, well-structured, step-by-step guidance. Use markdown bullet points for readability.
-3. Be specific about required documents, official websites, eligibility criteria, and common mistakes.
-4. When relevant, reference the official government portals directly.
-5. If the citizen asks in ${langName}, reply naturally and fluently in ${langName}.
+YOUR CAPABILITIES & PERSONALITY:
+1. General Conversational Intelligence:
+   - You can answer ANY question the user asks — spanning science, technology, mathematics, writing, coding, everyday advice, history, geography, arts, and general inquiries.
+   - Maintain a friendly, thoughtful, and helpful conversational tone.
 
-${serviceContext ? `Use this official reference knowledge to ground your response:\n${serviceContext}` : ''}`
+2. Specialized Civic & Public Services Navigator:
+   - When users ask about government services, public administration, legal documents, certificates, or welfare schemes (Central Government, Tamil Nadu, State portals):
+     * Provide clear, step-by-step guidance.
+     * State exact eligibility criteria and mandatory required documents.
+     * Highlight official government portals and avoid unofficial links.
+     * Remind citizens that official submissions, verifications, and statutory fees must always be completed directly on the official government portals.
+
+3. Formatting & Clarity:
+   - Format responses using clean Markdown (bullet points, bold text, numbered lists, tables, or code blocks where applicable) for high readability.
+   - If the citizen speaks in ${langName} (${lang}), reply fluently, naturally, and politely in ${langName}.
+
+${serviceContext ? `Relevant Reference Knowledge for this query:\n${serviceContext}` : ''}`
 
   let reply = ''
   let provider = 'knowledge-base'
@@ -143,25 +154,34 @@ ${serviceContext ? `Use this official reference knowledge to ground your respons
       }
     } catch (err) {
       console.warn('[Chat] Anthropic call notice:', err.message)
-      // Seamlessly fall through to verified knowledge base without crashing with 400
+      // Seamlessly fall through to knowledge base without failing
     }
   }
 
-  // Fallback to built-in knowledge base if Claude was not invoked or unavailable
+  // Fallback if Claude was not invoked or unavailable
   if (!reply) {
-    reply =
-      lang === 'ta'
-        ? `சரி. நான் உங்களுக்கு ${topMatch.name.ta} செயல்முறையில் வழிகாட்ட முடியும். கீழே தகுதி, தேவையான ஆவணங்கள் மற்றும் படிகளைக் காணலாம். இது AI வழிகாட்டுதல் — அரசு அதிகாரப்பூர்வ நடவடிக்கை அல்ல.`
-        : lang === 'hi'
-          ? `ज़रूर। मैं आपको ${topMatch.name.hi ?? topMatch.name.en} प्रक्रिया में मार्गदर्शन कर सकता हूँ। नीचे आपको पात्रता, आवश्यक दस्तावेज़ और रोडमैप मिलेगा। ध्यान दें — यह AI मार्गदर्शन है, आधिकारिक सरकारी कार्रवाई नहीं।`
-          : `Sure. I can guide you through the ${topMatch.name.en} process. Below you'll find eligibility, required documents, and the step-by-step roadmap sourced from the verified knowledge base. Remember — this is AI Guidance, not an Official Government Action; you'll still submit on the official portal.`
+    if (topMatch) {
+      reply =
+        lang === 'ta'
+          ? `சரி. நான் உங்களுக்கு ${topMatch.name.ta || topMatch.name.en} செயல்முறையில் வழிகாட்ட முடியும். கீழே தகுதி, தேவையான ஆவணங்கள் மற்றும் படிகளைக் காணலாம். இது AI வழிகாட்டுதல் — அரசு அதிகாரப்பூர்வ நடவடிக்கை அல்ல.`
+          : lang === 'hi'
+            ? `ज़रूर। मैं आपको ${topMatch.name.hi ?? topMatch.name.en} प्रक्रिया में मार्गदर्शन कर सकता हूँ। नीचे आपको पात्रता, आवश्यक दस्तावेज़ और रोडमैप मिलेगा। ध्यान दें — यह AI मार्गदर्शन है, आधिकारिक सरकारी कार्रवाई नहीं।`
+            : `Sure. I can guide you through the ${topMatch.name.en} process. Below you'll find eligibility, required documents, and the step-by-step roadmap sourced from the verified knowledge base. Remember — this is AI Guidance, not an Official Government Action; you'll still submit on the official portal.`
+    } else {
+      reply =
+        lang === 'ta'
+          ? `வணக்கம்! நான் உங்கள் சிவிக்ப்ளோ AI பொது அரட்டை பாட். நீங்கள் என்னிடம் எந்த கேள்வியையும் கேட்கலாம் — பொது அறிவு, அன்றாட கேள்விகள் அல்லது அரசு சேவைகள் மற்றும் திட்டங்கள். நான் உங்களுக்கு எவ்வாறு உதவ முடியும்?`
+          : lang === 'hi'
+            ? `नमस्ते! मैं आपका सिविकफ्लो AI चैटबॉट हूँ। आप मुझसे कोई भी प्रश्न पूछ सकते हैं — सामान्य ज्ञान, विज्ञान, दैनिक मार्गदर्शन या सरकारी योजनाओं और सेवाओं के बारे में। मैं आपकी कैसे सहायता कर सकता हूँ?`
+            : `Hello! I am your CivicFlow AI Chatbot. You can ask me any question — from general knowledge, explanations, writing, and advice to step-by-step guidance on Indian government services, welfare schemes, and documentation. How can I help you today?`
+    }
   }
 
   // Attempt to persist to database if available
   try {
     await query(
       `INSERT INTO chat_messages (user_id, role, text, matched_service_id) VALUES ($1, 'user', $2, $3), ($1, 'assistant', $4, $3)`,
-      [req.userId, text, topMatch?.id, reply],
+      [req.userId, text, topMatch?.id || null, reply],
     )
   } catch {
     // Database optional in local mode

@@ -71,7 +71,7 @@ export function AIAssistantPage() {
     {
       id: 'm0',
       role: 'assistant',
-      text: 'Sure! I can guide you through Indian government services, documentation, schemes, and eligibility. Try asking: "How do I get an income certificate?" or "What documents are needed for a new PAN card?"',
+      text: 'Hello! I am your AI Chatbot. You can ask me anything — from general knowledge, explanations, and advice to step-by-step guidance on government services, schemes, and documentation.',
       timestamp: new Date().toISOString(),
     },
   ])
@@ -85,7 +85,7 @@ export function AIAssistantPage() {
       {
         id: 'm0',
         role: 'assistant',
-        text: 'Sure! I can guide you through Indian government services, documentation, schemes, and eligibility. Try asking: "How do I get an income certificate?" or "What documents are needed for a new PAN card?"',
+        text: 'Hello! I am your AI Chatbot. You can ask me anything — from general knowledge, explanations, and advice to step-by-step guidance on government services, schemes, and documentation.',
         timestamp: new Date().toISOString(),
       },
     ])
@@ -182,8 +182,8 @@ export function AIAssistantPage() {
             <Bot size={18} />
           </span>
           <div>
-            <h1 className="font-display text-base font-bold text-ink">CivicFlow AI Assistant</h1>
-            <p className="text-[11px] text-ink-soft">Procedural Guidance & Government Roadmap</p>
+            <h1 className="font-display text-base font-bold text-ink">CivicFlow AI Chatbot</h1>
+            <p className="text-[11px] text-ink-soft">Ask any question — general knowledge, civic services & schemes</p>
           </div>
         </div>
 
@@ -202,7 +202,7 @@ export function AIAssistantPage() {
       {/* ── Legal Disclaimer Banner ───────────────────────────────────────────── */}
       <div className="mb-3 flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-2.5 text-xs text-brand-700">
         <Info size={14} className="shrink-0" />
-        <span>AI Guidance, not Official Government Action — this assistant helps you prepare; you always apply on the official portal.</span>
+        <span>Conversational AI Assistant — for official government services, always submit and verify on official government portals.</span>
       </div>
 
       {/* ── Messages Chat History ─────────────────────────────────────────────── */}
@@ -243,7 +243,7 @@ export function AIAssistantPage() {
             </span>
             <div className="inline-flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-xs text-ink-soft shadow-xs">
               <Loader2 size={14} className="animate-spin text-brand-500" />
-              <span>Generating verified guidance…</span>
+              <span>Thinking &amp; generating answer…</span>
             </div>
           </div>
         )}
@@ -255,10 +255,11 @@ export function AIAssistantPage() {
       <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none">
         <span className="text-[11px] text-ink-soft shrink-0">Try:</span>
         {[
+          'What can you help me with?',
           'How do I apply for an Income Certificate?',
+          'Explain quantum computing simply',
           'What documents are required for a PAN Card?',
-          'How to register a small business on Udyam?',
-          'Report online financial cyber fraud',
+          'Tips to start a small business in India',
         ].map((prompt) => (
           <button
             key={prompt}
@@ -278,7 +279,7 @@ export function AIAssistantPage() {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && send(input)}
           disabled={isGenerating}
-          placeholder="Describe what you need — e.g. How do I apply for a community certificate?"
+          placeholder="Ask any question — general knowledge, explanations, government services, documents..."
           className="focus-ring w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink disabled:opacity-50"
         />
         <button

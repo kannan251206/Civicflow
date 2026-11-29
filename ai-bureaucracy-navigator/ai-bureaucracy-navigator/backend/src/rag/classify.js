@@ -15,6 +15,6 @@ export function classifyQuery(rawQuery) {
     return { service, score }
   })
   const matches = scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score)
-  return matches.length ? matches.map((m) => m.service) : seedServices.slice(0, 1)
+  return matches.length ? matches.map((m) => m.service) : []
 }
 
