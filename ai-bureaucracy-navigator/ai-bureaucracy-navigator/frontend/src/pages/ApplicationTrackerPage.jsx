@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Circle, Dot } from 'lucide-react'
+import { CheckCircle2, Circle, Dot, Trash2 } from 'lucide-react'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { useLanguage } from '@/context/LanguageContext'
@@ -24,7 +25,8 @@ const statusLabel = {
 
 export function ApplicationTrackerPage() {
   const { tb } = useLanguage()
-  const { applications } = useAppData()
+  const { applications, deleteApplication } = useAppData()
+  const [confirmId, setConfirmId] = useState(null)
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -46,7 +48,32 @@ export function ApplicationTrackerPage() {
           <Card key={app.id}>
             <CardHeader
               title={tb(service.name)}
-              action={<Badge tone={statusTone[app.status]}>{statusLabel[app.status]}</Badge>}
+              action={
+                <div className="flex items-center gap-3">
+                  <Badge tone={statusTone[app.status]}>{statusLabel[app.status]}</Badge>
+                  {confirmId === app.id ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-red-600 font-medium">Delete?</span>
+                      <button
+                        onClick={() => { deleteApplication(app.id); setConfirmId(null) }}
+                        className="text-xs font-semibold text-red-600 hover:text-red-700 underline"
+                      >Yes</button>
+                      <button
+                        onClick={() => setConfirmId(null)}
+                        className="text-xs font-medium text-ink-soft hover:text-ink underline"
+                      >No</button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmId(app.id)}
+                      title="Delete application"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-700"
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  )}
+                </div>
+              }
             />
             <div className="mb-5 grid gap-4 text-sm sm:grid-cols-4">
               <div>

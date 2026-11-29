@@ -74,12 +74,15 @@ export function AppDataProvider({ children }) {
     )
   }
 
+  const deleteApplication = (id) =>
+    setApplications((prev) => prev.filter((a) => a.id !== id))
+
   const addDocument = (doc) => setDocuments((prev) => [doc, ...prev])
   const removeDocument = (id) => setDocuments((prev) => prev.filter((d) => d.id !== id))
 
   return (
     <AppDataContext.Provider
-      value={{ applications, documents, startApplication, advanceApplication, addDocument, removeDocument }}
+      value={{ applications, documents, startApplication, advanceApplication, deleteApplication, addDocument, removeDocument }}
     >
       {children}
     </AppDataContext.Provider>

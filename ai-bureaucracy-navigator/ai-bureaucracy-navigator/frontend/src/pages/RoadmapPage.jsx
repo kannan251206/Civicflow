@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Circle, ExternalLink } from 'lucide-react'
+import { CheckCircle2, Circle, ExternalLink, Trash2 } from 'lucide-react'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Button } from '@/components/ui/Button'
@@ -9,7 +10,8 @@ import { findServiceById } from '@/data/services'
 
 export function RoadmapPage() {
   const { tb, t } = useLanguage()
-  const { applications, advanceApplication } = useAppData()
+  const { applications, advanceApplication, deleteApplication } = useAppData()
+  const [confirmId, setConfirmId] = useState(null)
 
   const active = applications.filter((a) => a.status !== 'completed')
 
@@ -49,6 +51,27 @@ export function RoadmapPage() {
                   <Link to={`/app/services/${service.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-ink-soft hover:text-ink">
                     Details
                   </Link>
+                  {confirmId === app.id ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="text-xs text-red-600 font-medium">Delete?</span>
+                      <button
+                        onClick={() => { deleteApplication(app.id); setConfirmId(null) }}
+                        className="text-xs font-semibold text-red-600 hover:text-red-700 underline"
+                      >Yes</button>
+                      <button
+                        onClick={() => setConfirmId(null)}
+                        className="text-xs font-medium text-ink-soft hover:text-ink underline"
+                      >No</button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmId(app.id)}
+                      title="Delete roadmap"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-700"
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  )}
                 </div>
               }
             />

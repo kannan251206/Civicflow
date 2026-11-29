@@ -323,7 +323,7 @@ export function ProfilePage() {
       <Card>
         <CardHeader title="Language" />
         <div className="flex gap-2">
-          {(['en', 'ta'] ).map((l) => (
+          {(['en', 'ta', 'hi']).map((l) => (
             <button
               key={l}
               onClick={() => setLang(l)}
@@ -331,7 +331,7 @@ export function ProfilePage() {
                 lang === l ? 'bg-brand-500 text-white' : 'border border-line text-ink-soft hover:bg-canvas'
               }`}
             >
-              {l === 'en' ? 'English' : 'தமிழ்'}
+              {l === 'en' ? 'English' : l === 'ta' ? 'தமிழ்' : 'हिंदी'}
             </button>
           ))}
         </div>
