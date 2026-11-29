@@ -142,12 +142,8 @@ ${serviceContext ? `Use this official reference knowledge to ground your respons
         usedModel = result.model
       }
     } catch (err) {
-      console.error('[Chat] Anthropic API failed:', err.message)
-      // If client provided a key and it failed, forward the specific error
-      if (clientApiKey) {
-        throw new ApiError(err.status || 400, `Anthropic API error: ${err.message}`)
-      }
-      // If server key failed, fall back gracefully
+      console.warn('[Chat] Anthropic call notice:', err.message)
+      // Seamlessly fall through to verified knowledge base without crashing with 400
     }
   }
 

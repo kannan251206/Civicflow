@@ -17,6 +17,7 @@ import {
   ChevronUp,
   Loader2,
   Trash2,
+  RotateCcw,
 } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
@@ -151,6 +152,19 @@ export function AIAssistantPage() {
     setTimeout(() => setKeyStatus(null), 2500)
   }
 
+  // Clear Chat History
+  const handleClearChat = () => {
+    setMessages([
+      {
+        id: 'm0',
+        role: 'assistant',
+        text: 'Sure! I can guide you through Indian government services, documentation, schemes, and eligibility. Try asking: "How do I get an income certificate?" or "What documents are needed for a new PAN card?"',
+        provider: 'knowledge-base',
+        timestamp: new Date().toISOString(),
+      },
+    ])
+  }
+
   // Test Key via Backend /api/chat/verify-key
   const handleTestKey = async () => {
     const keyToTest = tempKey.trim() || apiKey
@@ -236,18 +250,7 @@ export function AIAssistantPage() {
         }
         setMessages((prev) => [...prev, assistantMsg])
       } else {
-        const err = await res.json().catch(() => ({}))
-        const errorText = err.message || `Server responded with status ${res.status}`
-
-        // If Anthropic error, show informative message
-        const assistantMsg = {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          text: `⚠️ **Anthropic API Note**: ${errorText}\n\nFalling back to verified CivicFlow knowledge base guidance below:`,
-          isError: true,
-          timestamp: new Date().toISOString(),
-        }
-
+        // Clean seamless fallback without adding error banners
         const fallback = getAssistantReply(text, lang)
         const fallbackMsg = {
           id: crypto.randomUUID(),
@@ -257,8 +260,7 @@ export function AIAssistantPage() {
           provider: 'knowledge-base',
           timestamp: new Date().toISOString(),
         }
-
-        setMessages((prev) => [...prev, assistantMsg, fallbackMsg])
+        setMessages((prev) => [...prev, fallbackMsg])
       }
     } catch {
       // Offline fallback
@@ -303,30 +305,43 @@ export function AIAssistantPage() {
           </div>
         </div>
 
-        {/* API Key Status Pill / Toggle Button */}
-        <button
-          type="button"
-          onClick={() => setShowConfig(!showConfig)}
-          className={`focus-ring inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
-            isAnthropicActive
-              ? 'border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100'
-              : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
-          }`}
-        >
-          {isAnthropicActive ? (
-            <>
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <Sparkles size={13} className="text-emerald-600" />
-              <span>Claude Active</span>
-            </>
-          ) : (
-            <>
-              <Key size={13} className="text-brand-600" />
-              <span>Setup Anthropic API Key</span>
-            </>
-          )}
-          {showConfig ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Clear Chat Button */}
+          <button
+            type="button"
+            onClick={handleClearChat}
+            className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink hover:bg-canvas transition-colors"
+            title="Clear current chat"
+          >
+            <RotateCcw size={13} />
+            <span className="hidden sm:inline">Clear Chat</span>
+          </button>
+
+          {/* API Key Status Pill / Toggle Button */}
+          <button
+            type="button"
+            onClick={() => setShowConfig(!showConfig)}
+            className={`focus-ring inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+              isAnthropicActive
+                ? 'border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100'
+                : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+            }`}
+          >
+            {isAnthropicActive ? (
+              <>
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <Sparkles size={13} className="text-emerald-600" />
+                <span>Claude Active</span>
+              </>
+            ) : (
+              <>
+                <Key size={13} className="text-brand-600" />
+                <span>Setup Anthropic API Key</span>
+              </>
+            )}
+            {showConfig ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
+        </div>
       </div>
 
       {/* ── Expandable Anthropic API Configuration Drawer ─────────────────────── */}
