@@ -1,107 +1,150 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { apiRequest, getToken, setToken } from '@/lib/api'
+import { useLanguage } from '@/context/LanguageContext'
 
 const AuthContext = createContext(null)
 
-const STORAGE_KEY = 'abn_user'
+function normalizeUser(u) {
+  if (!u) return null
+  const verifications =
+    Array.isArray(u.verifications) && u.verifications.length > 0
+      ? u.verifications
+      : [
+          { label: 'Aadhaar Verified', verified: false },
+          { label: 'Mobile Verified', verified: false },
+          { label: 'Email Verified', verified: true },
+          { label: 'Address Proof', verified: false },
+        ]
 
-/**
- * MOCK AUTH — for the Phase-1 frontend only.
- * In production this calls POST /api/auth/login and /api/auth/register
- * (see backend/src/routes/auth.routes.js) and stores the returned JWT,
- * not the user object itself, in memory (not localStorage).
- */
+  const verifiedCount = verifications.filter((v) => v.verified).length
+  const profileCompletion = Math.round((verifiedCount / verifications.length) * 100)
+
+  return {
+    ...u,
+    verifications,
+    profileCompletion,
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    try {
-      const parsed = JSON.parse(raw)
-      // Ensure profileCompletion matches verified items
-      if (parsed.verifications && parsed.verifications.length > 0) {
-        const verifiedCount = parsed.verifications.filter((v) => v.verified).length
-        parsed.profileCompletion = Math.round((verifiedCount / parsed.verifications.length) * 100)
-      }
-      return parsed
-    } catch {
-      return null
-    }
-  })
+  const { setLang } = useLanguage()
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(() => Boolean(getToken()))
 
   useEffect(() => {
-    if (user) localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
-    else localStorage.removeItem(STORAGE_KEY)
-  }, [user])
+    const token = getToken()
+    if (!token) {
+      setAuthLoading(false)
+      return
+    }
 
-  const login = async (email) => {
-    await new Promise((r) => setTimeout(r, 400))
-    setUser({
-      id: 'demo-user-1',
-      name: email.split('@')[0] || 'User',
-      email,
-      profileCompletion: 0,
-      verifications: [
-        { label: 'Aadhaar Verified', verified: false },
-        { label: 'Mobile Verified', verified: false },
-        { label: 'Email Verified', verified: false },
-        { label: 'Address Proof', verified: false },
-      ],
-    })
-  }
-
-  const register = async (name, email) => {
-    await new Promise((r) => setTimeout(r, 400))
-    setUser({
-      id: 'demo-user-1',
-      name,
-      email,
-      profileCompletion: 25,
-      verifications: [
-        { label: 'Aadhaar Verified', verified: false },
-        { label: 'Mobile Verified', verified: false },
-        { label: 'Email Verified', verified: true },
-        { label: 'Address Proof', verified: false },
-      ],
-    })
-  }
-
-  const logout = () => setUser(null)
-
-  const updateVerification = (label, verified, docDetails) => {
-    setUser((prev) => {
-      if (!prev) return null
-      const updatedVerifications = prev.verifications.map((v) => {
-        if (v.label === label) {
-          return {
-            ...v,
-            verified,
-            docName: docDetails?.docName ?? (verified ? v.docName : undefined),
-            docData: docDetails?.docData ?? (verified ? v.docData : undefined),
-            docSize: docDetails?.docSize ?? (verified ? v.docSize : undefined),
-            uploadedAt: docDetails?.uploadedAt ?? (verified ? v.uploadedAt : undefined),
-            docNumber: docDetails?.docNumber ?? (verified ? v.docNumber : undefined),
-          }
+    let cancelled = false
+    apiRequest('/auth/me')
+      .then((data) => {
+        if (cancelled) return
+        const u = normalizeUser(data.user)
+        setUser(u)
+        if (u?.preferredLang) {
+          setLang(u.preferredLang, false)
         }
-        return v
       })
-      const profileCompletion = Math.round(
-        (updatedVerifications.filter((v) => v.verified).length / updatedVerifications.length) * 100
-      )
-      return {
-        ...prev,
-        verifications: updatedVerifications,
-        profileCompletion,
-      }
+      .catch(() => {
+        if (cancelled) return
+        setToken(null)
+        setUser(null)
+      })
+      .finally(() => {
+        if (!cancelled) setAuthLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const login = async (email, password) => {
+    const data = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
     })
+    setToken(data.token)
+    const u = normalizeUser(data.user)
+    setUser(u)
+    if (u?.preferredLang) {
+      setLang(u.preferredLang, false)
+    }
+    return u
   }
 
-  const updateUser = (partial) => {
-    setUser((prev) => (prev ? { ...prev, ...partial } : null))
+  const register = async (name, email, password) => {
+    const data = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    })
+    setToken(data.token)
+    const u = normalizeUser(data.user)
+    setUser(u)
+    return u
+  }
+
+  const logout = () => {
+    setToken(null)
+    setUser(null)
+  }
+
+  const updateVerification = async (label, verified, docDetails) => {
+    if (!user) return
+    const updatedVerifications = user.verifications.map((v) => {
+      if (v.label === label) {
+        return {
+          ...v,
+          verified,
+          docName: docDetails?.docName ?? (verified ? v.docName : undefined),
+          docData: docDetails?.docData ?? (verified ? v.docData : undefined),
+          docSize: docDetails?.docSize ?? (verified ? v.docSize : undefined),
+          uploadedAt: docDetails?.uploadedAt ?? (verified ? v.uploadedAt : undefined),
+          docNumber: docDetails?.docNumber ?? (verified ? v.docNumber : undefined),
+        }
+      }
+      return v
+    })
+
+    const nextUser = normalizeUser({
+      ...user,
+      verifications: updatedVerifications,
+    })
+    setUser(nextUser)
+
+    const data = await apiRequest('/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ verifications: updatedVerifications }),
+    })
+    setUser(normalizeUser(data.user))
+  }
+
+  const updateUser = async (partial) => {
+    if (!user) return
+    setUser((prev) => (prev ? normalizeUser({ ...prev, ...partial }) : null))
+    const payload = {}
+    if (partial.name !== undefined) payload.name = partial.name
+    if (partial.preferredLang !== undefined) payload.preferredLang = partial.preferredLang
+    if (partial.verifications !== undefined) payload.verifications = partial.verifications
+
+    if (Object.keys(payload).length > 0) {
+      const data = await apiRequest('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      })
+      setUser(normalizeUser(data.user))
+    }
   }
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        authLoading,
         isAuthenticated: !!user,
         login,
         register,
@@ -120,4 +163,3 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider')
   return ctx
 }
-

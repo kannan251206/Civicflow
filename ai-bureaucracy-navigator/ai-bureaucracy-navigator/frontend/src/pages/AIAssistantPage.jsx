@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/Badge'
 import { ServiceLogo } from '@/components/ui/ServiceLogo'
 import { useLanguage } from '@/context/LanguageContext'
 import { getAssistantReply } from '@/lib/mockAssistant'
+import { apiRequest } from '@/lib/api'
 import { findServiceById } from '@/data/services'
 
 function ServiceMiniCard({ service }) {
@@ -80,7 +81,7 @@ export function AIAssistantPage() {
   const bottomRef = useRef(null)
 
   // Clear Chat History
-  const handleClearChat = () => {
+  const handleClearChat = async () => {
     setMessages([
       {
         id: 'm0',
@@ -89,6 +90,11 @@ export function AIAssistantPage() {
         timestamp: new Date().toISOString(),
       },
     ])
+    try {
+      await apiRequest('/chat/history', { method: 'DELETE' })
+    } catch {
+      // ignore if offline
+    }
   }
 
   // Send Chat Message
@@ -106,18 +112,15 @@ export function AIAssistantPage() {
     setInput('')
     setIsGenerating(true)
 
-    // Call backend API (backend handles Anthropic or Knowledge Base fallback in code)
+    // Call backend API (backend uses Gemini + persists history to Neon DB)
     try {
       const history = messages.slice(-6).map((m) => ({
         role: m.role,
         content: m.text,
       }))
 
-      const res = await fetch('/api/chat', {
+      const data = await apiRequest('/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify({
           text,
           lang,
@@ -125,28 +128,14 @@ export function AIAssistantPage() {
         }),
       })
 
-      if (res.ok) {
-        const data = await res.json()
-        const assistantMsg = {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          text: data.reply,
-          serviceCardId: data.matchedService?.id,
-          timestamp: new Date().toISOString(),
-        }
-        setMessages((prev) => [...prev, assistantMsg])
-      } else {
-        // Fallback to verified local knowledge base
-        const fallback = getAssistantReply(text, lang)
-        const fallbackMsg = {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          text: fallback.text,
-          serviceCardId: fallback.matchedService?.id,
-          timestamp: new Date().toISOString(),
-        }
-        setMessages((prev) => [...prev, fallbackMsg])
+      const assistantMsg = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        text: data.reply,
+        serviceCardId: data.matchedService?.id,
+        timestamp: new Date().toISOString(),
       }
+      setMessages((prev) => [...prev, assistantMsg])
     } catch {
       // Offline fallback
       const reply = getAssistantReply(text, lang)
@@ -164,8 +153,24 @@ export function AIAssistantPage() {
   }
 
   useEffect(() => {
+    let cancelled = false
     const initial = params.get('q')
-    if (initial) send(initial)
+
+    apiRequest('/chat/history')
+      .then((data) => {
+        if (cancelled) return
+        if (Array.isArray(data?.messages) && data.messages.length > 0) {
+          setMessages((prev) => [prev[0], ...data.messages])
+        }
+        if (initial) send(initial)
+      })
+      .catch(() => {
+        if (!cancelled && initial) send(initial)
+      })
+
+    return () => {
+      cancelled = true
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

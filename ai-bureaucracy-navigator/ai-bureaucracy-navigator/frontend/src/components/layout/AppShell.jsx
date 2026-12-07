@@ -1,10 +1,22 @@
 import { Outlet, Navigate } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { useAuth } from '@/context/AuthContext'
 
 export function AppShell() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, authLoading } = useAuth()
+
+  if (authLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-canvas text-ink-soft">
+        <div className="flex items-center gap-2 text-sm">
+          <Loader2 size={18} className="animate-spin text-brand-500" />
+          <span>Loading your session…</span>
+        </div>
+      </div>
+    )
+  }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />
 

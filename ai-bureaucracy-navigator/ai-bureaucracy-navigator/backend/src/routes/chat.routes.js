@@ -9,19 +9,19 @@ import { asyncHandler } from '../middleware/asyncHandler.js'
 
 export const chatRouter = Router()
 
-// Optional auth middleware — identifies user if token is present, otherwise falls back to guest
+// Optional auth middleware — identifies user if token is present, otherwise uses x-session-id
 function optionalAuth(req, _res, next) {
   const header = req.headers.authorization
   if (header?.startsWith('Bearer ')) {
     try {
       const token = header.slice('Bearer '.length)
-      const payload = jwt.verify(token, process.env.JWT_SECRET ?? 'civicflow-secret-jwt-key-for-local-development-2026')
+      const payload = jwt.verify(token, process.env.JWT_SECRET ?? 'dev-secret-change-me')
       req.userId = payload.sub
     } catch {
-      // invalid token — continue as guest
+      // invalid token — continue as session guest
     }
   }
-  if (!req.userId) req.userId = 'guest-citizen'
+  req.sessionId = req.headers['x-session-id'] || (req.userId ? null : 'guest-session')
   next()
 }
 
@@ -35,9 +35,48 @@ chatRouter.get('/status', (req, res) => {
   res.json({
     provider: 'gemini',
     hasServerKey: Boolean(process.env.GEMINI_API_KEY || process.env.LLM_API_KEY),
-    defaultModel: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
+    defaultModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
   })
 })
+
+/**
+ * GET /api/chat/history
+ * Fetches persisted conversation messages from Neon DB.
+ */
+chatRouter.get('/history', asyncHandler(async (req, res) => {
+  const rows = req.userId
+    ? await query(
+        'SELECT id, role, text, matched_service_id, created_at FROM chat_messages WHERE user_id = $1 ORDER BY created_at ASC LIMIT 100',
+        [req.userId],
+      )
+    : await query(
+        'SELECT id, role, text, matched_service_id, created_at FROM chat_messages WHERE session_id = $1 ORDER BY created_at ASC LIMIT 100',
+        [req.sessionId],
+      )
+
+  res.json({
+    messages: rows.map((r) => ({
+      id: r.id,
+      role: r.role,
+      text: r.text,
+      serviceCardId: r.matched_service_id || undefined,
+      timestamp: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+    })),
+  })
+}))
+
+/**
+ * DELETE /api/chat/history
+ * Clears persisted conversation messages from Neon DB.
+ */
+chatRouter.delete('/history', asyncHandler(async (req, res) => {
+  if (req.userId) {
+    await query('DELETE FROM chat_messages WHERE user_id = $1', [req.userId])
+  } else if (req.sessionId) {
+    await query('DELETE FROM chat_messages WHERE session_id = $1', [req.sessionId])
+  }
+  res.status(204).send()
+}))
 
 /**
  * POST /api/chat/verify-key
@@ -176,15 +215,12 @@ ${serviceContext ? `Relevant Reference Knowledge for this query:\n${serviceConte
     }
   }
 
-  // Attempt to persist to database if available
-  try {
-    await query(
-      `INSERT INTO chat_messages (user_id, role, text, matched_service_id) VALUES ($1, 'user', $2, $3), ($1, 'assistant', $4, $3)`,
-      [req.userId, text, topMatch?.id || null, reply],
-    )
-  } catch {
-    // Database optional in local mode
-  }
+  // Persist conversation to Neon PostgreSQL
+  await query(
+    `INSERT INTO chat_messages (user_id, session_id, role, text, matched_service_id)
+     VALUES ($1, $2, 'user', $3, $4), ($1, $2, 'assistant', $5, $4)`,
+    [req.userId ?? null, req.userId ? null : req.sessionId, text, topMatch?.id || null, reply],
+  )
 
   res.json({
     reply,

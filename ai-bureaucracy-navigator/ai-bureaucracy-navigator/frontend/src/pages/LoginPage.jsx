@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AlertCircle } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { CivicFlowLogo } from '@/components/ui/CivicFlowLogo'
@@ -10,13 +11,20 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    setError(null)
     setLoading(true)
-    await login(email || 'demo@example.com', password)
-    setLoading(false)
-    navigate('/app')
+    try {
+      await login(email.trim(), password)
+      navigate('/app')
+    } catch (err) {
+      setError(err.message || 'Unable to log in. Please check your credentials.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -36,6 +44,13 @@ export function LoginPage() {
         </div>
         <h1 className="mb-1 font-display text-xl font-bold text-ink">Welcome back</h1>
         <p className="mb-6 text-sm text-ink-soft">Log in to continue your roadmap.</p>
+
+        {error && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
@@ -65,10 +80,7 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-ink-soft">
-          This is a demo login — any email/password works.
-        </p>
-        <p className="mt-3 text-center text-sm text-ink-soft">
+        <p className="mt-5 text-center text-sm text-ink-soft">
           New here?{' '}
           <Link to="/register" className="font-semibold text-brand-600 hover:underline">
             Create an account

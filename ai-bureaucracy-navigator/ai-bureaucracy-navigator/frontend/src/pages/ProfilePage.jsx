@@ -116,7 +116,7 @@ export function ProfilePage() {
     try {
       // Read file as Data URL (base64) so it can be previewed, saved, and downloaded
       const reader = new FileReader()
-      reader.onload = () => {
+      reader.onload = async () => {
         const dataUrl = reader.result
         const formattedSize = formatFileSize(selectedFile.size)
         const dateStr = new Date().toLocaleDateString('en-US', {
@@ -125,23 +125,28 @@ export function ProfilePage() {
           year: 'numeric',
         })
 
-        updateVerification(activeItem.label, true, {
-          docName: selectedFile.name,
-          docData: dataUrl,
-          docSize: formattedSize,
-          uploadedAt: dateStr,
-          docNumber: docNumber.trim() || undefined,
-        })
+        try {
+          await updateVerification(activeItem.label, true, {
+            docName: selectedFile.name,
+            docData: dataUrl,
+            docSize: formattedSize,
+            uploadedAt: dateStr,
+            docNumber: docNumber.trim() || undefined,
+          })
 
-        addNotification({
-          title: `${activeItem.label} Document Uploaded`,
-          message: `Your document "${selectedFile.name}" has been verified and saved to your profile.`,
-          category: 'document',
-          priority: 'medium',
-        })
+          await addNotification({
+            title: `${activeItem.label} Document Uploaded`,
+            message: `Your document "${selectedFile.name}" has been verified and saved to your profile.`,
+            category: 'document',
+            priority: 'medium',
+          })
 
-        setIsSaving(false)
-        closeUploadModal()
+          setIsSaving(false)
+          closeUploadModal()
+        } catch (err) {
+          setUploadError(err.message || 'Failed to save verification to server.')
+          setIsSaving(false)
+        }
       }
 
       reader.onerror = () => {

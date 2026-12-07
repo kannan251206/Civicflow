@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AlertCircle } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { CivicFlowLogo } from '@/components/ui/CivicFlowLogo'
@@ -11,13 +12,24 @@ export function RegisterPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    setError(null)
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.')
+      return
+    }
     setLoading(true)
-    await register(name || 'New User', email || 'demo@example.com', password)
-    setLoading(false)
-    navigate('/app')
+    try {
+      await register(name.trim(), email.trim(), password)
+      navigate('/app')
+    } catch (err) {
+      setError(err.message || 'Unable to create account.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -37,6 +49,13 @@ export function RegisterPage() {
         </div>
         <h1 className="mb-1 font-display text-xl font-bold text-ink">Create your account</h1>
         <p className="mb-6 text-sm text-ink-soft">Start your first guided roadmap in minutes.</p>
+
+        {error && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
@@ -65,9 +84,10 @@ export function RegisterPage() {
             <input
               type="password"
               required
+              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Minimum 6 characters"
               className="focus-ring w-full rounded-xl border border-line/80 bg-white/90 px-3 py-2.5 text-sm shadow-2xs focus:bg-white transition-colors"
             />
           </div>

@@ -9,7 +9,7 @@ export async function callGemini({ apiKey, model, messages, systemPrompt }) {
     return null
   }
 
-  const selectedModel = model || process.env.GEMINI_MODEL || 'gemini-1.5-flash'
+  const selectedModel = model || process.env.GEMINI_MODEL || 'gemini-2.5-flash'
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${encodeURIComponent(key)}`
 
   // Format conversation history for Gemini API
@@ -95,7 +95,8 @@ export async function verifyGeminiKey(apiKey) {
   if (!key) return { valid: false, error: 'API key is empty' }
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(key)}`
+    const selectedModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${encodeURIComponent(key)}`
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -109,7 +110,7 @@ export async function verifyGeminiKey(apiKey) {
     if (!response.ok) {
       return { valid: false, error: data?.error?.message || `Validation failed (${response.status})` }
     }
-    return { valid: true, model: 'gemini-1.5-flash' }
+    return { valid: true, model: selectedModel }
   } catch (err) {
     return { valid: false, error: err.message }
   }

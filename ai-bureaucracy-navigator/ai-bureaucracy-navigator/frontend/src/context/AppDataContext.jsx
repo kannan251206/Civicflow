@@ -1,88 +1,118 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { apiRequest } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 const AppDataContext = createContext(null)
 
-const APPS_KEY = 'abn_applications'
-const DOCS_KEY = 'abn_documents'
-
-function load(key, fallback) {
-  const raw = localStorage.getItem(key)
-  if (!raw) return fallback
-  try {
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      const cleaned = parsed.filter(
-        (item) =>
-          item.id !== 'app-pan-demo' &&
-          item.id !== 'app-caste-demo' &&
-          !item.applicationRef?.startsWith('DEMO-PAN-') &&
-          !item.applicationRef?.startsWith('DEMO-CASTE-'),
-      )
-      if (cleaned.length !== parsed.length) {
-        localStorage.setItem(key, JSON.stringify(cleaned))
-      }
-      return cleaned
-    }
-    return parsed
-  } catch {
-    return fallback
-  }
-}
-
-const seedApplications = []
-
 export function AppDataProvider({ children }) {
-  const [applications, setApplications] = useState(() => load(APPS_KEY, seedApplications))
-  const [documents, setDocuments] = useState(() => load(DOCS_KEY, []))
+  const { user, isAuthenticated } = useAuth()
+  const [applications, setApplications] = useState([])
+  const [documents, setDocuments] = useState([])
+  const [loadingData, setLoadingData] = useState(false)
 
   useEffect(() => {
-    localStorage.setItem(APPS_KEY, JSON.stringify(applications))
-  }, [applications])
+    if (!isAuthenticated || !user?.id) {
+      setApplications([])
+      setDocuments([])
+      return
+    }
 
-  useEffect(() => {
-    localStorage.setItem(DOCS_KEY, JSON.stringify(documents))
-  }, [documents])
+    let cancelled = false
+    setLoadingData(true)
 
-  const startApplication = (serviceId) => {
+    Promise.all([
+      apiRequest('/applications'),
+      apiRequest('/documents'),
+    ])
+      .then(([appsRes, docsRes]) => {
+        if (cancelled) return
+        setApplications(appsRes?.applications ?? [])
+        setDocuments(docsRes?.documents ?? [])
+      })
+      .catch((err) => {
+        console.error('Failed to load user data from Neon DB:', err.message)
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingData(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, user?.id])
+
+  const startApplication = async (serviceId) => {
     const existing = applications.find((a) => a.serviceId === serviceId)
     if (existing) return existing
-    const app = {
-      id: `app-${serviceId}-${Date.now()}`,
-      serviceId,
-      applicationRef: `DEMO-${serviceId.toUpperCase()}-${Date.now().toString().slice(-6)}`,
-      status: 'documents_pending',
-      currentStepIndex: 0,
-      dateStarted: new Date().toISOString().slice(0, 10),
-      lastUpdated: new Date().toISOString().slice(0, 10),
-    }
-    setApplications((prev) => [app, ...prev])
+
+    const data = await apiRequest('/applications', {
+      method: 'POST',
+      body: JSON.stringify({ serviceId }),
+    })
+
+    const app = data.application
+    setApplications((prev) => {
+      if (prev.some((a) => a.id === app.id)) return prev
+      return [app, ...prev]
+    })
     return app
   }
 
-  const advanceApplication = (id, stepIndex, status) => {
-    setApplications((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? {
-              ...a,
-              currentStepIndex: stepIndex,
-              status: status ?? a.status,
-              lastUpdated: new Date().toISOString().slice(0, 10),
-            }
-          : a,
-      ),
-    )
+  const advanceApplication = async (id, stepIndex, status) => {
+    const data = await apiRequest(`/applications/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ currentStepIndex: stepIndex, status }),
+    })
+
+    const updated = data.application
+    setApplications((prev) => prev.map((a) => (a.id === id ? updated : a)))
+    return updated
   }
 
-  const deleteApplication = (id) =>
+  const deleteApplication = async (id) => {
+    await apiRequest(`/applications/${id}`, { method: 'DELETE' })
     setApplications((prev) => prev.filter((a) => a.id !== id))
+  }
 
-  const addDocument = (doc) => setDocuments((prev) => [doc, ...prev])
-  const removeDocument = (id) => setDocuments((prev) => prev.filter((d) => d.id !== id))
+  const scanDocument = async (file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const data = await apiRequest('/documents/scan', {
+      method: 'POST',
+      body: formData,
+    })
+    const doc = data.document
+    setDocuments((prev) => [doc, ...prev])
+    return doc
+  }
+
+  const rescanDocument = async (id) => {
+    const data = await apiRequest(`/documents/${id}/rescan`, {
+      method: 'POST',
+    })
+    const updated = data.document
+    setDocuments((prev) => prev.map((d) => (d.id === id ? updated : d)))
+    return updated
+  }
+
+  const removeDocument = async (id) => {
+    await apiRequest(`/documents/${id}`, { method: 'DELETE' })
+    setDocuments((prev) => prev.filter((d) => d.id !== id))
+  }
 
   return (
     <AppDataContext.Provider
-      value={{ applications, documents, startApplication, advanceApplication, deleteApplication, addDocument, removeDocument }}
+      value={{
+        applications,
+        documents,
+        loadingData,
+        startApplication,
+        advanceApplication,
+        deleteApplication,
+        scanDocument,
+        rescanDocument,
+        removeDocument,
+      }}
     >
       {children}
     </AppDataContext.Provider>
@@ -94,4 +124,3 @@ export function useAppData() {
   if (!ctx) throw new Error('useAppData must be used within AppDataProvider')
   return ctx
 }
-

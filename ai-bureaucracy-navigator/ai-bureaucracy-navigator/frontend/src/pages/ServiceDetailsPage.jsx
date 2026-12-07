@@ -27,9 +27,13 @@ export function ServiceDetailsPage() {
     )
   }
 
-  const onStart = () => {
-    startApplication(service.id)
-    navigate('/app/roadmap')
+  const onStart = async () => {
+    try {
+      await startApplication(service.id)
+      navigate('/app/roadmap')
+    } catch (err) {
+      console.error('Failed to start service:', err.message)
+    }
   }
 
   return (

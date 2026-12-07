@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import { query } from '../db/pool.js'
-import { seedServices } from '../data/seedServices.js'
 import { ApiError } from '../middleware/errorHandler.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 
@@ -26,36 +25,26 @@ function mapRowToService(row) {
   }
 }
 
-/**
- * Reads from gov_services in PostgreSQL, falling back to in-memory demo data
- * if the DB isn't reachable.
- */
-servicesRouter.get('/', asyncHandler(async (req, res) => {
-  const category = req.query.category
-  try {
+servicesRouter.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const category = req.query.category
     const rows = await query(
       category && category !== 'all'
         ? 'SELECT * FROM gov_services WHERE category = $1 ORDER BY name_en'
         : 'SELECT * FROM gov_services ORDER BY name_en',
       category && category !== 'all' ? [category] : [],
     )
-    return res.json({ services: rows.map(mapRowToService), source: 'database' })
-  } catch {
-    const filtered = category && category !== 'all' ? seedServices.filter((s) => s.category === category) : seedServices
-    return res.json({ services: filtered, source: 'demo-fallback' })
-  }
-}))
+    return res.json({ services: rows.map(mapRowToService), source: 'neon-postgresql' })
+  }),
+)
 
-servicesRouter.get('/:id', asyncHandler(async (req, res) => {
-  const { id } = req.params
-  try {
+servicesRouter.get(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const { id } = req.params
     const [row] = await query('SELECT * FROM gov_services WHERE id = $1', [id])
-    if (row) return res.json({ service: mapRowToService(row), source: 'database' })
-  } catch {
-    // fall through to demo data below
-  }
-  const service = seedServices.find((s) => s.id === id)
-  if (!service) throw new ApiError(404, 'Service not found')
-  res.json({ service, source: 'demo-fallback' })
-}))
-
+    if (!row) throw new ApiError(404, 'Service not found')
+    return res.json({ service: mapRowToService(row), source: 'neon-postgresql' })
+  }),
+)

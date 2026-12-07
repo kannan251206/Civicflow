@@ -1,99 +1,84 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { apiRequest } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 const NotificationContext = createContext(null)
 
-const NOTIFICATIONS_STORAGE_KEY = 'civicflow_notifications_v1'
-
-const seedNotifications = [
-  {
-    id: 'notif-1',
-    title: 'PAN Card Application Active',
-    message: 'Your application roadmap has been initialized. Complete the required document check before final submission.',
-    category: 'application',
-    timestamp: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
-    read: false,
-    link: '/app/tracker',
-    priority: 'high',
-    actionLabel: 'Track Status',
-  },
-  {
-    id: 'notif-2',
-    title: 'Document Quality Check Passed',
-    message: 'Aadhaar Card copy was verified with 98% clarity. Ready for official portal upload.',
-    category: 'document',
-    timestamp: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-    read: false,
-    link: '/app/documents',
-    priority: 'medium',
-    actionLabel: 'View Documents',
-  },
-  {
-    id: 'notif-3',
-    title: 'New Scheme Matched for You',
-    message: 'Based on your profile, you may be eligible for the PM SVANidhi Credit Support Scheme.',
-    category: 'scheme',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    read: false,
-    link: '/app/schemes',
-    priority: 'medium',
-    actionLabel: 'Explore Scheme',
-  },
-  {
-    id: 'notif-4',
-    title: 'Patta Chitta Verification Reminder',
-    message: 'Remember to verify your survey number on the Tamil Nadu AnyROR portal before applying.',
-    category: 'application',
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
-    read: true,
-    link: '/app/services/tn-patta-chitta',
-    priority: 'low',
-    actionLabel: 'View Service',
-  },
-]
-
 export function NotificationProvider({ children }) {
-  const [notifications, setNotifications] = useState(() => {
-    const raw = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)
-    if (!raw) return seedNotifications
-    try {
-      return JSON.parse(raw)
-    } catch {
-      return seedNotifications
-    }
-  })
+  const { user, isAuthenticated } = useAuth()
+  const [notifications, setNotifications] = useState([])
 
   useEffect(() => {
-    localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications))
-  }, [notifications])
+    if (!isAuthenticated || !user?.id) {
+      setNotifications([])
+      return
+    }
+
+    let cancelled = false
+    apiRequest('/notifications')
+      .then((data) => {
+        if (!cancelled) setNotifications(data?.notifications ?? [])
+      })
+      .catch((err) => {
+        console.error('Failed to load notifications from Neon DB:', err.message)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, user?.id])
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
-  const markAsRead = (id) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    )
-  }
-
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-  }
-
-  const deleteNotification = (id) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id))
-  }
-
-  const clearAll = () => {
-    setNotifications([])
-  }
-
-  const addNotification = (item) => {
-    const newNotif = {
-      ...item,
-      id: `notif-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      read: false,
+  const markAsRead = async (id) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
+    try {
+      await apiRequest(`/notifications/${id}/read`, { method: 'PATCH' })
+    } catch {
+      // ignore sync error
     }
-    setNotifications((prev) => [newNotif, ...prev])
+  }
+
+  const markAllAsRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+    try {
+      await apiRequest('/notifications/read-all', { method: 'PATCH' })
+    } catch {
+      // ignore sync error
+    }
+  }
+
+  const deleteNotification = async (id) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    try {
+      await apiRequest(`/notifications/${id}`, { method: 'DELETE' })
+    } catch {
+      // ignore sync error
+    }
+  }
+
+  const clearAll = async () => {
+    setNotifications([])
+    try {
+      await apiRequest('/notifications', { method: 'DELETE' })
+    } catch {
+      // ignore sync error
+    }
+  }
+
+  const addNotification = async (item) => {
+    if (!isAuthenticated) return
+    try {
+      const data = await apiRequest('/notifications', {
+        method: 'POST',
+        body: JSON.stringify(item),
+      })
+      if (data?.notification) {
+        setNotifications((prev) => [data.notification, ...prev])
+      }
+    } catch (err) {
+      console.error('Failed to save notification:', err.message)
+    }
   }
 
   return (
@@ -118,4 +103,3 @@ export function useNotifications() {
   if (!ctx) throw new Error('useNotifications must be used within NotificationProvider')
   return ctx
 }
-

@@ -1,30 +1,10 @@
 import { useRef, useState } from 'react'
-import { UploadCloud, CheckCircle2, AlertTriangle, XCircle, RefreshCcw, Trash2 } from 'lucide-react'
+import { UploadCloud, CheckCircle2, AlertTriangle, XCircle, RefreshCcw, Trash2, AlertCircle } from 'lucide-react'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { useLanguage } from '@/context/LanguageContext'
 import { useAppData } from '@/context/AppDataContext'
-
-const DOC_TYPE_GUESSES = ['Aadhaar Card', 'PAN Card', 'Income Certificate', 'Passport', 'Driving Licence']
-
-/**
- * Mock OCR/field-check. The real implementation runs OCR (e.g. Tesseract or
- * a cloud OCR API) server-side, then checks extracted fields against the
- * expected schema for the detected document type. See backend/src/ocr/README.md.
- */
-function mockScan(_fileName) {
-  const detectedType = DOC_TYPE_GUESSES[Math.floor(Math.random() * DOC_TYPE_GUESSES.length)]
-  const possibleFields = [
-    { label: { en: 'Name detected', ta: 'பெயர் கண்டறியப்பட்டது' }, status: 'found' },
-    { label: { en: 'Date of Birth detected', ta: 'பிறந்த தேதி கண்டறியப்பட்டது' }, status: 'found' },
-    { label: { en: 'Document number detected', ta: 'ஆவண எண் கண்டறியப்பட்டது' }, status: Math.random() > 0.3 ? 'found' : 'missing' },
-    { label: { en: 'Address detected', ta: 'முகவரி கண்டறியப்பட்டது' }, status: Math.random() > 0.5 ? 'found' : 'missing' },
-    { label: { en: 'Image quality', ta: 'படத் தரம்' }, status: Math.random() > 0.6 ? 'found' : 'low_quality' },
-  ]
-  const overallQuality = possibleFields.some((f) => f.status !== 'found') ? 'needs_rescan' : 'good'
-  return { detectedType, fieldChecks: possibleFields, overallQuality }
-}
 
 function StatusIcon({ status }) {
   if (status === 'found') return <CheckCircle2 size={16} className="text-good-500" />
@@ -33,25 +13,45 @@ function StatusIcon({ status }) {
 }
 
 export function DocumentScannerPage() {
-  const { t } = useLanguage()
-  const { documents, addDocument, removeDocument } = useAppData()
+  const { t, lang } = useLanguage()
+  const { documents, scanDocument, rescanDocument, removeDocument } = useAppData()
   const inputRef = useRef(null)
   const [scanning, setScanning] = useState(false)
+  const [error, setError] = useState(null)
 
-  const handleFiles = (files) => {
+  const handleFiles = async (files) => {
     if (!files || files.length === 0) return
     setScanning(true)
-    const file = files[0]
-    setTimeout(() => {
-      const result = mockScan(file.name)
-      addDocument({
-        id: crypto.randomUUID(),
-        fileName: file.name,
-        uploadedAt: new Date().toLocaleString(),
-        ...result,
-      })
+    setError(null)
+    try {
+      await scanDocument(files[0])
+    } catch (err) {
+      setError(err.message || 'Failed to scan document.')
+    } finally {
       setScanning(false)
-    }, 900)
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  const handleRescan = async (id) => {
+    setScanning(true)
+    setError(null)
+    try {
+      await rescanDocument(id)
+    } catch (err) {
+      setError(err.message || 'Failed to rescan document.')
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const handleRemove = async (id) => {
+    setError(null)
+    try {
+      await removeDocument(id)
+    } catch (err) {
+      setError(err.message || 'Failed to remove document.')
+    }
   }
 
   return (
@@ -62,6 +62,13 @@ export function DocumentScannerPage() {
           We check that expected fields are present and legible. This does not verify legal authenticity.
         </p>
       </div>
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+          <AlertCircle size={15} className="mt-0.5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <Card
         className="cursor-pointer border-2 border-dashed border-line bg-canvas/40 text-center"
@@ -82,7 +89,7 @@ export function DocumentScannerPage() {
         <UploadCloud size={28} className="mx-auto mb-2 text-brand-500" />
         <p className="text-sm font-medium text-ink">{t('upload_document')}</p>
         <p className="text-xs text-ink-soft">PDF, JPG or PNG · drag & drop or click to browse</p>
-        {scanning && <p className="mt-3 text-xs font-medium text-brand-600">Scanning…</p>}
+        {scanning && <p className="mt-3 text-xs font-medium text-brand-600">Scanning & saving to database…</p>}
       </Card>
 
       <div className="space-y-4">
@@ -103,7 +110,7 @@ export function DocumentScannerPage() {
             <ul className="mb-4 space-y-2 text-sm">
               {doc.fieldChecks.map((f, i) => (
                 <li key={i} className="flex items-center gap-2 text-ink">
-                  <StatusIcon status={f.status} /> {f.label.en}
+                  <StatusIcon status={f.status} /> {f.label?.[lang] || f.label?.en || ''}
                 </li>
               ))}
             </ul>
@@ -112,19 +119,17 @@ export function DocumentScannerPage() {
                 size="sm"
                 variant="secondary"
                 icon={<RefreshCcw size={13} />}
-                onClick={() => handleFiles([new File([], doc.fileName)])}
+                disabled={scanning}
+                onClick={() => handleRescan(doc.id)}
               >
                 {t('rescan_document')}
               </Button>
-              <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} onClick={() => removeDocument(doc.id)}>
+              <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} onClick={() => handleRemove(doc.id)}>
                 Remove
               </Button>
             </div>
           </Card>
         ))}
-        {documents.length === 0 && !scanning && (
-          <p className="text-center text-sm text-ink-soft">No documents scanned yet.</p>
-        )}
       </div>
     </div>
   )
