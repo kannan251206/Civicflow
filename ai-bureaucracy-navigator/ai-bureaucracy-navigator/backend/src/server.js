@@ -21,6 +21,23 @@ app.use(helmet())
 app.use(cors({ origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173' }))
 app.use(express.json({ limit: '20mb' }))
 
+app.get('/', (_req, res) => {
+  res.json({
+    name: 'CivicFlow API',
+    status: 'running',
+    frontend: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+    endpoints: {
+      health: '/api/health',
+      auth: '/api/auth',
+      services: '/api/services',
+      applications: '/api/applications',
+      documents: '/api/documents',
+      notifications: '/api/notifications',
+      chat: '/api/chat',
+    },
+  })
+})
+
 app.get('/api/health', async (_req, res) => {
   const db = await checkDatabaseHealth()
   const storageConfigured = isObjectStorageConfigured()

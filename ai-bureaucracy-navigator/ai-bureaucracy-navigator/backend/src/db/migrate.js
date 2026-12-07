@@ -15,7 +15,10 @@ export async function migrate() {
   }
 
   // Per Neon best practices: use direct (unpooled) connection for schema migrations when available
-  const migrationUrl = (process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL)?.trim()
+  const pooledUrl = process.env.DATABASE_URL?.trim()
+  const migrationUrl = pooledUrl?.includes('-pooler.')
+    ? pooledUrl.replace('-pooler.', '.')
+    : (process.env.DATABASE_URL_UNPOOLED || pooledUrl)?.trim()
   const useSsl = Boolean(
     migrationUrl &&
       (migrationUrl.includes('neon.tech') ||
