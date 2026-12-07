@@ -17,8 +17,14 @@ import { errorHandler } from './middleware/errorHandler.js'
 const app = express()
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4000
 
+const corsOrigin = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim())
+  : process.env.VERCEL
+    ? true
+    : 'http://localhost:5173'
+
 app.use(helmet())
-app.use(cors({ origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173' }))
+app.use(cors({ origin: corsOrigin }))
 app.use(express.json({ limit: '20mb' }))
 
 app.get('/', (_req, res) => {
@@ -83,4 +89,8 @@ async function startServer() {
   })
 }
 
-startServer()
+if (!process.env.VERCEL) {
+  startServer()
+}
+
+export default app
