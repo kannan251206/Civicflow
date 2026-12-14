@@ -49,7 +49,7 @@ export function ApplicationTrackerPage() {
             <CardHeader
               title={tb(service.name)}
               action={
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <Badge tone={statusTone[app.status]}>{statusLabel[app.status]}</Badge>
                   {confirmId === app.id ? (
                     <span className="inline-flex items-center gap-1.5">

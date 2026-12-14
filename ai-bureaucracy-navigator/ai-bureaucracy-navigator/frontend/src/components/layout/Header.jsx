@@ -13,10 +13,12 @@ import {
   FileText,
   Award,
   Info,
+  Menu,
 } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useAuth } from '@/context/AuthContext'
 import { useNotifications } from '@/context/NotificationContext'
+import { CivicFlowLogo } from '@/components/ui/CivicFlowLogo'
 
 function formatTimeAgo(isoString) {
   const diff = Date.now() - new Date(isoString).getTime()
@@ -43,7 +45,7 @@ function getCategoryIcon(cat) {
   }
 }
 
-export function Header() {
+export function Header({ onOpenMobileMenu }) {
   const { lang, setLang, t } = useLanguage()
   const { user, logout } = useAuth()
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
@@ -78,7 +80,22 @@ export function Header() {
   }, [menuOpen, langOpen, notifOpen])
 
   return (
-    <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
+    <header className="flex items-center gap-2 sm:gap-3 border-b border-line bg-surface px-3 py-2.5 sm:px-6 sm:py-3">
+      {/* Mobile Menu Button & Compact Logo */}
+      <div className="flex items-center gap-2 lg:hidden">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="focus-ring flex items-center justify-center rounded-xl border border-line p-2 text-ink-soft hover:bg-canvas hover:text-ink"
+          aria-label="Open navigation menu"
+        >
+          <Menu size={18} />
+        </button>
+        <Link to="/app" className="focus-ring rounded-lg sm:hidden">
+          <CivicFlowLogo size="sm" />
+        </Link>
+      </div>
+
       <div className="relative hidden flex-1 max-w-xl sm:block">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
         <input
@@ -141,7 +158,7 @@ export function Header() {
 
           {/* Notification Popover Dropdown */}
           {notifOpen && (
-            <div className="absolute right-0 top-full z-50 mt-2 w-80 sm:w-96 rounded-2xl border border-line bg-surface p-2 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full z-50 mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 rounded-2xl border border-line bg-surface p-2 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between border-b border-line px-3 py-2">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-bold text-ink">Notifications</p>

@@ -15,6 +15,7 @@ import {
   Award,
   BookOpenCheck,
   Bell,
+  X,
 } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useAuth } from '@/context/AuthContext'
@@ -27,7 +28,7 @@ const mainNavItems = [
   { to: '/app/roadmap', icon: Map, key: 'nav_roadmap', end: false },
   { to: '/app/documents', icon: FileText, key: 'nav_documents', end: false },
   { to: '/app/notifications', icon: Bell, key: 'nav_notifications', end: false, hasBadge: true },
-] 
+]
 
 const servicesNavItems = [
   { to: '/app/services', icon: Grid3x3, key: 'nav_services', end: false },
@@ -35,22 +36,15 @@ const servicesNavItems = [
   { to: '/app/life-events', icon: Compass, key: 'nav_life_events', end: false },
   { to: '/app/knowledge', icon: BookOpenCheck, key: 'nav_knowledge', end: false },
   { to: '/app/tracker', icon: ClipboardList, key: 'nav_tracker', end: false },
-] 
+]
 
-export function Sidebar() {
+function SidebarContent({ onNavigate }) {
   const { t } = useLanguage()
   const { logout } = useAuth()
   const { unreadCount } = useNotifications()
 
   return (
-    <aside className="sticky top-0 h-screen hidden w-64 shrink-0 flex-col border-r border-line bg-surface lg:flex z-30 overflow-hidden">
-      {/* Top Header Logo */}
-      <div className="px-5 py-4 border-b border-line/60 shrink-0">
-        <NavLink to="/app" className="focus-ring inline-block rounded-xl">
-          <CivicFlowLogo size="md" />
-        </NavLink>
-      </div>
-
+    <>
       {/* Middle Scrollable Navigation */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 custom-scrollbar">
         {/* Core Navigation */}
@@ -63,8 +57,9 @@ export function Sidebar() {
               key={to}
               to={to}
               end={end}
+              onClick={onNavigate}
               className={({ isActive }) =>
-                `focus-ring flex items-center justify-between rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
+                `focus-ring flex items-center justify-between rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-brand-50 text-brand-600 font-semibold'
                     : 'text-ink-soft hover:bg-canvas hover:text-ink'
@@ -94,8 +89,9 @@ export function Sidebar() {
               key={to}
               to={to}
               end={end}
+              onClick={onNavigate}
               className={({ isActive }) =>
-                `focus-ring flex items-center gap-3 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
+                `focus-ring flex items-center gap-3 rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-brand-50 text-brand-600 font-semibold'
                     : 'text-ink-soft hover:bg-canvas hover:text-ink'
@@ -115,8 +111,9 @@ export function Sidebar() {
           </p>
           <NavLink
             to="/app/profile"
+            onClick={onNavigate}
             className={({ isActive }) =>
-              `focus-ring flex items-center gap-3 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
+              `focus-ring flex items-center gap-3 rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-brand-50 text-brand-600 font-semibold'
                   : 'text-ink-soft hover:bg-canvas hover:text-ink'
@@ -128,8 +125,9 @@ export function Sidebar() {
           </NavLink>
           <NavLink
             to="/app/help"
+            onClick={onNavigate}
             className={({ isActive }) =>
-              `focus-ring flex items-center gap-3 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
+              `focus-ring flex items-center gap-3 rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-brand-50 text-brand-600 font-semibold'
                   : 'text-ink-soft hover:bg-canvas hover:text-ink'
@@ -140,8 +138,11 @@ export function Sidebar() {
             <span>{t('nav_help')}</span>
           </NavLink>
           <button
-            onClick={logout}
-            className="focus-ring flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
+            onClick={() => {
+              onNavigate?.()
+              logout()
+            }}
+            className="focus-ring flex w-full items-center gap-3 rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
           >
             <LogOut size={16} className="shrink-0" />
             <span>Log Out</span>
@@ -163,7 +164,50 @@ export function Sidebar() {
           </button>
         </div>
       </div>
-    </aside>
+    </>
+  )
+}
+
+export function Sidebar({ mobileOpen = false, onClose }) {
+  return (
+    <>
+      {/* Desktop Sidebar */}
+      <aside className="sticky top-0 h-[100dvh] hidden w-64 shrink-0 flex-col border-r border-line bg-surface lg:flex z-30 overflow-hidden">
+        <div className="px-5 py-4 border-b border-line/60 shrink-0">
+          <NavLink to="/app" className="focus-ring inline-block rounded-xl">
+            <CivicFlowLogo size="md" />
+          </NavLink>
+        </div>
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
+            onClick={onClose}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex h-full w-72 max-w-[82vw] flex-col border-r border-line bg-surface shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-line/60 shrink-0">
+              <NavLink to="/app" onClick={onClose} className="focus-ring inline-block rounded-xl">
+                <CivicFlowLogo size="sm" />
+              </NavLink>
+              <button
+                type="button"
+                onClick={onClose}
+                className="focus-ring rounded-xl border border-line p-2 text-ink-soft hover:bg-canvas hover:text-ink"
+                aria-label="Close navigation menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <SidebarContent onNavigate={onClose} />
+          </aside>
+        </div>
+      )}
+    </>
   )
 }
 

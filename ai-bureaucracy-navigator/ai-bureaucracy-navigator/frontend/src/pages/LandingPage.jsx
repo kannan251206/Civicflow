@@ -18,29 +18,29 @@ export function LandingPage() {
 
       {/* Page Content */}
       <div className="relative z-10">
-        <header className="flex items-center justify-between px-6 py-5 sm:px-10 backdrop-blur-sm">
-          <Link to="/" className="focus-ring rounded-xl">
+        <header className="flex items-center justify-between gap-2 px-4 py-4 sm:px-10 sm:py-5 backdrop-blur-sm">
+          <Link to="/" className="focus-ring rounded-xl shrink-0">
             <CivicFlowLogo size="md" />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link
               to="/login"
-              className="focus-ring rounded-xl bg-white/70 backdrop-blur-md px-4 py-2 text-sm font-semibold text-ink border border-white/60 shadow-xs hover:shadow-md hover:bg-white hover:-translate-y-0.5 active:translate-y-0.5 transition-all duration-200"
+              className="focus-ring rounded-xl bg-white/70 backdrop-blur-md px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold text-ink border border-white/60 shadow-xs hover:shadow-md hover:bg-white hover:-translate-y-0.5 active:translate-y-0.5 transition-all duration-200 whitespace-nowrap"
             >
               Log in
             </Link>
             <Link
               to="/register"
-              className="focus-ring rounded-xl bg-gradient-to-r from-[#FFAE19] via-[#E6FF26] to-[#44FF62] px-5 py-2 text-sm font-extrabold text-slate-950 shadow-md shadow-[#FFAE19]/25 hover:shadow-xl hover:shadow-[#44FF62]/35 hover:-translate-y-0.5 active:translate-y-0.5 border border-white/40 transition-all duration-200"
+              className="focus-ring rounded-xl bg-gradient-to-r from-[#FFAE19] via-[#E6FF26] to-[#44FF62] px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm font-extrabold text-slate-950 shadow-md shadow-[#FFAE19]/25 hover:shadow-xl hover:shadow-[#44FF62]/35 hover:-translate-y-0.5 active:translate-y-0.5 border border-white/40 transition-all duration-200 whitespace-nowrap"
             >
               Get started
             </Link>
           </div>
         </header>
 
-        <section className="mx-auto grid max-w-6xl gap-10 px-6 pb-8 pt-8 sm:px-10 lg:grid-cols-2 lg:items-center">
+        <section className="mx-auto grid max-w-6xl gap-8 px-4 pb-8 pt-6 sm:gap-10 sm:px-10 sm:pt-8 lg:grid-cols-2 lg:items-center">
           <div>
-            <h1 className="font-display text-4xl font-extrabold leading-tight text-ink sm:text-5xl">
+            <h1 className="font-display text-3xl font-extrabold leading-tight text-ink sm:text-5xl">
               Government services, made simple.
             </h1>
             <p className="mt-4 max-w-md text-base text-ink-soft">

@@ -98,7 +98,46 @@ export function GovernmentServicesPage() {
             <p className="mt-1 text-sm text-ink-soft">Official government portals available on CivicFlow.</p>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="md:hidden divide-y divide-line bg-surface">
+            {filtered.map((s) => (
+              <div key={s.id} className="p-4 space-y-2.5">
+                <div className="flex items-start gap-3">
+                  <ServiceLogo serviceId={s.id} portalName={s.portalName} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <Link to={`/app/services/${s.id}`} className="font-semibold text-sm text-ink hover:text-brand-600 block">
+                      {tb(s.name)}
+                    </Link>
+                    <p className="text-xs text-ink-soft line-clamp-1">{tb(s.department)}</p>
+                    <Badge tone="brand" className="mt-1.5 font-medium text-[11px]">{s.portalName}</Badge>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <a
+                    href={s.officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-brand-600 hover:underline break-all"
+                  >
+                    {s.officialUrl.replace('https://', '')}
+                    <ExternalLink size={12} className="shrink-0" />
+                  </a>
+                  <Link
+                    to={`/app/services/${s.id}`}
+                    className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-100 transition-colors shrink-0"
+                  >
+                    Guide <ArrowRight size={12} />
+                  </Link>
+                </div>
+              </div>
+            ))}
+            {filtered.length === 0 && (
+              <p className="px-4 py-8 text-center text-sm text-ink-soft">
+                No government portal links found matching "{query}".
+              </p>
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-[#1e293b] text-xs uppercase tracking-wider text-slate-100">
                 <tr>
@@ -184,9 +223,9 @@ export function GovernmentServicesPage() {
                   href={s.officialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-0.5 inline-flex items-center gap-1 font-mono text-xs text-brand-600 hover:underline"
+                  className="mt-0.5 inline-flex items-center gap-1 font-mono text-xs text-brand-600 hover:underline break-all"
                 >
-                  {s.officialUrl} <ExternalLink size={12} />
+                  {s.officialUrl} <ExternalLink size={12} className="shrink-0" />
                 </a>
               </div>
 
