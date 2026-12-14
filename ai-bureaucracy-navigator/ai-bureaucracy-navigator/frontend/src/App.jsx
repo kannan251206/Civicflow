@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { HashRouter, Routes, Route } from 'react-router-dom'
 import { LanguageProvider } from '@/context/LanguageContext'
 import { AuthProvider } from '@/context/AuthContext'
 import { AppDataProvider } from '@/context/AppDataContext'
@@ -27,7 +27,7 @@ export default function App() {
       <AuthProvider>
         <AppDataProvider>
           <NotificationProvider>
-            <BrowserRouter>
+            <HashRouter>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginPage />} />
@@ -49,7 +49,7 @@ export default function App() {
                   <Route path="help" element={<HelpPage />} />
                 </Route>
               </Routes>
-            </BrowserRouter>
+            </HashRouter>
           </NotificationProvider>
         </AppDataProvider>
       </AuthProvider>
