@@ -2,12 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "backend": {
-      "root": "ai-bureaucracy-navigator/backend",
+      "root": "ai-bureaucracy-navigator/ai-bureaucracy-navigator/backend",
       "framework": "express",
       "entrypoint": "src/server.js"
     },
     "frontend": {
-      "root": "ai-bureaucracy-navigator/frontend",
+      "root": "ai-bureaucracy-navigator/ai-bureaucracy-navigator/frontend",
       "framework": "vite"
     }
   },
